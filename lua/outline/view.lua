@@ -165,7 +165,9 @@ function View:close()
     if win_count == 1 then
       vim.api.nvim_command('q')
     else
-      vim.api.nvim_win_close(self.win, true)
+      if self.win and vim.api.nvim_win_is_valid(self.win) then
+        vim.api.nvim_win_close(self.win, true)
+      end
       self.win = nil
       self.buf = nil
     end

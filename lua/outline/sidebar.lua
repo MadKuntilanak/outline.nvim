@@ -1338,6 +1338,7 @@ function Sidebar:focus_code()
         if ref_buf ~= -1 then
           vim.api.nvim_win_set_buf(self.code.win, ref_buf)
         else
+          ---@diagnostic disable-next-line: param-type-mismatch
           local ok, err = pcall(vim.cmd, 'edit ' .. vim.fn.fnameescape(fname))
           if not ok then
             utils.echo('outline: cannot focus code: ' .. (err or ''))

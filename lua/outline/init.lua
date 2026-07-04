@@ -8,6 +8,8 @@ local utils = require('outline.utils')
 local M = {
   ---@type outline.Sidebar[]
   sidebars = {},
+  ---@type outline.Sidebar[]
+  float_sidebars = {},
   ---@type outline.Sidebar
   current = nil,
 }
@@ -38,11 +40,19 @@ local function setup_global_autocmd()
     pattern = '*',
     callback = function(o)
       local tab = tonumber(o.file)
+
       local s = M.sidebars[tab]
       if s then
         s:destroy()
       end
       M.sidebars[tab] = nil
+
+      local float_key = 'float_' .. tostring(tab)
+      local s_float = M.float_sidebars[float_key]
+      if s_float then
+        s_float:destroy()
+      end
+      M.float_sidebars[float_key] = nil
     end,
   })
 end
@@ -52,11 +62,24 @@ end
 ---@return outline.Sidebar|nil
 function M._get_sidebar(set_current)
   local tab = vim.api.nvim_get_current_tabpage()
+  local float_key = 'float_' .. tostring(tab)
+
+  -- Prefer the floating outline if it is currently open.
+  local float_sidebar = M.float_sidebars[float_key]
   local sidebar = M.sidebars[tab]
-  if set_current ~= false then
-    M.current = sidebar
+
+  local result
+  if float_sidebar and float_sidebar.view:is_open() then
+    result = float_sidebar
+  else
+    result = sidebar
   end
-  return sidebar
+
+  if set_current ~= false then
+    M.current = result
+  end
+
+  return result
 end
 
 ---Run a Sidebar method by getting the sidebar of current tabpage, with args.
@@ -151,96 +174,21 @@ M.freeze = M.freeze_outline
 M.unfreeze = M.unfreeze_outline
 M.toggle_freeze = M.toggle_freeze_outline
 
-------Open the outline as a floating window.
-------@param opts? outline.OutlineOpts
----function M.open_float(opts)
----  opts = opts or {}
----
----  local tab = vim.api.nvim_get_current_tabpage()
----  local sidebar = M.sidebars[tab]
----
----  if not sidebar then
----    sidebar = Sidebar:new(tab)
----    M.sidebars[tab] = sidebar
----  end
----
----  M.current = sidebar
----  opts.float_win = true
----  opts.focus_outline = true
----
----  return sidebar:open(opts)
----end
--- Separate sidebar instance for float, per tabpage
-M.float_sidebars = {}
-
----Open the outline as a floating window.
----Independent from the regular sidebar — both can be open simultaneously.
-------@param opts? outline.OutlineOpts
----function M.open_float(opts)
----  opts = opts or {}
----  opts.float_win = true
----  opts.focus_outline = true
----
----  local tab = vim.api.nvim_get_current_tabpage()
----
----  -- Reuse existing float sidebar for this tab if already open, otherwise create new
----  local float_sidebar = M.float_sidebars[tab]
----  if not float_sidebar then
----    float_sidebar = Sidebar:new(tab)
----    M.float_sidebars[tab] = float_sidebar
----  end
----
----  -- Toggle: close if already open
----  if float_sidebar.view:is_open() then
----    float_sidebar:close()
----    M.float_sidebars[tab] = nil
----    return
----  end
----
----  M.current = float_sidebar
----  return float_sidebar:open(opts)
----end
-
--- M.float_sidebars = {}
---
--- function M.open_float(opts)
---   opts = opts or {}
---   opts.float_win = true
---   opts.focus_outline = true
---
---   local tab = vim.api.nvim_get_current_tabpage()
---   local float_sidebar = M.float_sidebars[tab]
---
---   if not float_sidebar then
---     float_sidebar = Sidebar:new(tab)
---     M.float_sidebars[tab] = float_sidebar
---   end
---
---   if float_sidebar.view:is_open() then
---     float_sidebar:close()
---     M.float_sidebars[tab] = nil
---     return
---   end
---
---   return float_sidebar:open(opts)
--- end
---
-M.float_sidebars = {}
-
 function M.open_float(opts)
   opts = opts or {}
   opts.float_win = true
   opts.focus_outline = true
 
   local tab = vim.api.nvim_get_current_tabpage()
-  -- Pakai key berbeda dari M.sidebars supaya tidak konflik
   local float_key = 'float_' .. tostring(tab)
   local float_sidebar = M.float_sidebars[float_key]
 
   if not float_sidebar then
-    float_sidebar = Sidebar:new(float_key) -- ID unik
+    float_sidebar = Sidebar:new(float_key)
     M.float_sidebars[float_key] = float_sidebar
   end
+
+  M.current = float_sidebar
 
   if float_sidebar.view:is_open() then
     float_sidebar:close()
