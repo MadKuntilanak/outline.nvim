@@ -63,12 +63,17 @@ function M.flash_highlight(winnr, lnum, durationMs, hl_group, node_range, node_h
     )
   end
 
+  local _durationMs = tonumber(durationMs)
+  if not _durationMs then
+    return
+  end
+
   vim.defer_fn(function()
     pcall(vim.fn.matchdelete, matchid, winnr)
     if node_matchid then
       pcall(vim.fn.matchdelete, node_matchid, winnr)
     end
-  end, durationMs)
+  end, _durationMs)
 end
 
 ---@param module string   Used as message if second param omitted

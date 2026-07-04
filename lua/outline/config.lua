@@ -35,6 +35,19 @@ M.defaults = {
   },
   outline_window = {
     position = 'right',
+    -- Float window config. Used when opening with opts.float_win=true
+    -- (via :OutlineFloat or the float_win keymap).
+    float = {
+      side = 'right', -- 'left' or 'right'
+      width = nil, -- nil = 25% of screen width
+      height = nil, -- nil = 80% of screen height
+      col_offset = 1, -- gap from screen edge
+      row_offset = nil, -- nil = vertically centered
+      border = 'rounded',
+      title = ' Outline ',
+      title_pos = nil, -- nil = auto (matches side)
+      zindex = 45,
+    },
     split_command = nil,
     width = 25,
     auto_width = {
@@ -122,6 +135,7 @@ M.defaults = {
     fold_reset = 'R',
     down_and_jump = '<C-j>',
     up_and_jump = '<C-k>',
+    cycle_fold_depth = 'zb',
 
     save_to_qf = '<C-q>',
     refresh = 'R',

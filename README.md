@@ -45,6 +45,9 @@ be usable for outline.nvim using this script:
 > - 🔄 **Live symbol refresh** — outline now re-requests symbols on
 >   `InsertLeave`, `BufWritePost`, etc., so renames and new functions appear
 >   immediately without manual `:OutlineRefresh`.
+> - 🪟 **Floating outline window** — open the outline as a floating popup
+>   instead of a fixed sidebar split, so you can peek at the symbol tree
+>   without disturbing your window layout. `:OutlineFloat`
 >
 > If you use this fork and run into a bug, feel free to
 > [open an issue](../../issues) — I'll do my best to look into it.

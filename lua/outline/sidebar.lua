@@ -94,6 +94,67 @@ function Sidebar:initial_setup(opts)
   self:setup_attached_buffer_autocmd()
 end
 
+---Setup outline as a floating window.
+---Called from open() when opts.float_win = true.
+function Sidebar:initial_setup_float(opts)
+  self.code.win = vim.api.nvim_get_current_win()
+  self.code.buf = vim.api.nvim_get_current_buf()
+
+  local float_opts =
+    vim.tbl_deep_extend('force', cfg.o.outline_window.float or {}, opts.float_win_opts or {})
+
+  self.view:setup_float_view(float_opts)
+  self._is_float = true
+
+  vim.api.nvim_buf_attach(self.view.buf, false, {
+    on_detach = function(_, _)
+      self._is_float = false
+      self:reset_state()
+    end,
+  })
+
+  -- Close float on WinLeave (user moves to another window).
+  -- local float_win = self.view.win
+
+  -- vim.schedule(function()
+  --   local float_win = self.view.win
+  --
+  --   vim.api.nvim_create_autocmd('WinEnter', {
+  --     once = true,
+  --     callback = function()
+  --       if vim.api.nvim_get_current_win() ~= float_win then
+  --         self:close()
+  --       end
+  --     end,
+  --   })
+  -- end)
+
+  -- vim.api.nvim_create_autocmd('WinLeave', {
+  --   pattern = '*',
+  --   callback = function(args)
+  --     if args.match == tostring(self.view.win) then
+  --       self:close()
+  --     end
+  --   end,
+  -- })
+
+  -- vim.api.nvim_create_autocmd('WinLeave', {
+  --   callback = function()
+  --     -- vim.fn.win_getid() masih mengembalikan window yang ditinggalkan saat WinLeave
+  --     local leaving_win = vim.fn.win_getid()
+  --     if self._is_float and leaving_win == self.view.win and self.view:is_open() then
+  --       vim.schedule(function()
+  --         self:close()
+  --       end)
+  --     end
+  --   end,
+  -- })
+
+  self:setup_keymaps()
+  self:setup_buffer_autocmd()
+  self:setup_attached_buffer_autocmd()
+end
+
 ---Handler for provider request_symbols when outline is opened for the first time.
 ---@param response? outline.ProviderSymbol[]
 ---@param opts? outline.OutlineOpts
@@ -157,6 +218,7 @@ function Sidebar:setup_keymaps()
     fold_all = { '_set_all_folded', { true } },
     unfold_all = { '_set_all_folded', { false } },
     fold_reset = { '_set_all_folded', {} },
+    cycle_fold_depth = { '_expand_autofold_depth', {} },
     open_in_vsplit = { '_open_with', { { mode = 'vsplit' } } },
     open_in_split = { '_open_with', { { mode = 'split' } } },
     open_in_tab = { '_open_with', { { mode = 'tabnew %' } } },
@@ -842,32 +904,21 @@ function Sidebar:__goto_location(change_focus)
           return
         end
       end
-      utils.set_cursor_safe(self.code.win, node.line, node.character)
     end)
-
-    if cfg.o.outline_window.center_on_jump then
-      vim.fn.win_execute(self.code.win, 'normal! zz')
-    end
-
-    utils.flash_highlight(
-      self.code.win,
-      node.line + 1,
-      cfg.o.outline_window.jump_highlight_duration,
-      'OutlineJumpHighlight',
-      { start_col = node.character, end_col = node.character + #node.name },
-      'OutlineJumpHighlightNode'
-    )
-
-    if change_focus then
-      vim.fn.win_gotoid(self.code.win)
-    end
-    return
   end
 
   -- XXX: There will be strange problems when using `nvim_buf_set_mark()`.
   vim.fn.win_execute(self.code.win, "normal! m'")
 
   utils.set_cursor_safe(self.code.win, node.line, node.character)
+
+  --- Ensure unfold them all!
+  vim.api.nvim_win_call(self.code.win, function()
+    local fold_start = vim.fn.foldclosed(node.line)
+    if fold_start ~= -1 then
+      vim.cmd('normal! zO') -- "normal! zMzO"
+    end
+  end)
 
   if cfg.o.outline_window.center_on_jump then
     vim.fn.win_execute(self.code.win, 'normal! zz')
@@ -903,6 +954,16 @@ function Sidebar:_goto_and_close()
   self:close()
 end
 
+---Jump to location and close float (used as default <CR> action in float mode).
+function Sidebar:_goto_and_close_float()
+  if self._is_float then
+    self:__goto_location(true)
+    self:close()
+  else
+    self:__goto_location(true)
+  end
+end
+
 ---Goto location in code, run fn() then go back to outline.
 ---Like emacs save-excursion but here it's explicitly goto_location.
 ---@param fn function
@@ -921,6 +982,20 @@ function Sidebar:_move_and_jump(direction)
   cur[1] = cur[1] + move
   pcall(vim.api.nvim_win_set_cursor, 0, cur)
   self:__goto_location(false)
+end
+
+---This function increases the `autofold_depth` setting used for symbol folding.
+---When the depth reaches the maximum value (5), it resets back to 1.
+function Sidebar:_expand_autofold_depth()
+  local fold_depth = cfg.o.symbol_folding.autofold_depth
+  local max_fold = 5
+  if max_fold == fold_depth then
+    fold_depth = 1
+  else
+    fold_depth = fold_depth + 1
+  end
+  utils.echo('Using `fold depth`:' .. tostring(fold_depth))
+  cfg.o.symbol_folding.autofold_depth = fold_depth
 end
 
 ---@param move_cursor boolean
@@ -1080,12 +1155,14 @@ function Sidebar:open(opts)
   end
 
   if not self.view:is_open() then
-    -- Cleanup ghost buffer
-    local target_name = 'Outline'
+    -- Cleanup ghost buffer — use exact suffix match to avoid deleting
+    -- sibling buffers (e.g. OUTLINE_FLOAT_1 vs OUTLINE_1).
     local tab = vim.api.nvim_get_current_tabpage()
-    local outline_name = (target_name .. '_'):upper() .. tostring(tab)
+    local exact_name = opts.float_win and ('OUTLINE_FLOAT_' .. tostring(tab))
+      or ('OUTLINE_' .. tostring(tab))
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-      if vim.api.nvim_buf_get_name(buf):match(outline_name) then
+      local bname = vim.api.nvim_buf_get_name(buf)
+      if bname:match(exact_name .. '$') then
         pcall(vim.api.nvim_buf_delete, buf, { force = true })
       end
     end
@@ -1093,8 +1170,12 @@ function Sidebar:open(opts)
     self.preview.s = self
     self.provider, self.provider_info = providers.find_provider()
 
-    -- Open window first
-    self:initial_setup(opts)
+    -- Open window first: float or split
+    if opts.float_win then
+      self:initial_setup_float(opts)
+    else
+      self:initial_setup(opts)
+    end
     loading.set_loading(self.view.buf, true, true, 'Waiting for symbols ')
 
     if self.provider then
@@ -1106,11 +1187,15 @@ function Sidebar:open(opts)
       self:no_providers_ui()
     end
 
-    if not cfg.o.outline_window.focus_on_open or not opts.focus_outline then
+    if opts.float_win then
+      self:focus()
+    elseif not cfg.o.outline_window.focus_on_open or not opts.focus_outline then
       vim.fn.win_gotoid(self.code.win)
     end
   else
-    if cfg.o.outline_window.focus_on_open and opts.focus_outline then
+    if opts.float_win then
+      self:focus()
+    elseif cfg.o.outline_window.focus_on_open and opts.focus_outline then
       self:focus()
     end
   end

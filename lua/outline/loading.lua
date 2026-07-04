@@ -12,6 +12,11 @@ end
 ---@param aer_bufnr integer
 ---@param is_loading boolean
 M.set_loading = function(aer_bufnr, is_loading, is_spinner, text)
+  if not aer_bufnr then
+    utils.echo('outline: set_loading called with nil buffer')
+    return
+  end
+
   if is_loading then
     if timers[aer_bufnr] == nil then
       timers[aer_bufnr] = vim.loop.new_timer()

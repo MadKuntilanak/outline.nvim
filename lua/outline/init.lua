@@ -151,6 +151,108 @@ M.freeze = M.freeze_outline
 M.unfreeze = M.unfreeze_outline
 M.toggle_freeze = M.toggle_freeze_outline
 
+------Open the outline as a floating window.
+------@param opts? outline.OutlineOpts
+---function M.open_float(opts)
+---  opts = opts or {}
+---
+---  local tab = vim.api.nvim_get_current_tabpage()
+---  local sidebar = M.sidebars[tab]
+---
+---  if not sidebar then
+---    sidebar = Sidebar:new(tab)
+---    M.sidebars[tab] = sidebar
+---  end
+---
+---  M.current = sidebar
+---  opts.float_win = true
+---  opts.focus_outline = true
+---
+---  return sidebar:open(opts)
+---end
+-- Separate sidebar instance for float, per tabpage
+M.float_sidebars = {}
+
+---Open the outline as a floating window.
+---Independent from the regular sidebar — both can be open simultaneously.
+------@param opts? outline.OutlineOpts
+---function M.open_float(opts)
+---  opts = opts or {}
+---  opts.float_win = true
+---  opts.focus_outline = true
+---
+---  local tab = vim.api.nvim_get_current_tabpage()
+---
+---  -- Reuse existing float sidebar for this tab if already open, otherwise create new
+---  local float_sidebar = M.float_sidebars[tab]
+---  if not float_sidebar then
+---    float_sidebar = Sidebar:new(tab)
+---    M.float_sidebars[tab] = float_sidebar
+---  end
+---
+---  -- Toggle: close if already open
+---  if float_sidebar.view:is_open() then
+---    float_sidebar:close()
+---    M.float_sidebars[tab] = nil
+---    return
+---  end
+---
+---  M.current = float_sidebar
+---  return float_sidebar:open(opts)
+---end
+
+-- M.float_sidebars = {}
+--
+-- function M.open_float(opts)
+--   opts = opts or {}
+--   opts.float_win = true
+--   opts.focus_outline = true
+--
+--   local tab = vim.api.nvim_get_current_tabpage()
+--   local float_sidebar = M.float_sidebars[tab]
+--
+--   if not float_sidebar then
+--     float_sidebar = Sidebar:new(tab)
+--     M.float_sidebars[tab] = float_sidebar
+--   end
+--
+--   if float_sidebar.view:is_open() then
+--     float_sidebar:close()
+--     M.float_sidebars[tab] = nil
+--     return
+--   end
+--
+--   return float_sidebar:open(opts)
+-- end
+--
+M.float_sidebars = {}
+
+function M.open_float(opts)
+  opts = opts or {}
+  opts.float_win = true
+  opts.focus_outline = true
+
+  local tab = vim.api.nvim_get_current_tabpage()
+  -- Pakai key berbeda dari M.sidebars supaya tidak konflik
+  local float_key = 'float_' .. tostring(tab)
+  local float_sidebar = M.float_sidebars[float_key]
+
+  if not float_sidebar then
+    float_sidebar = Sidebar:new(float_key) -- ID unik
+    M.float_sidebars[float_key] = float_sidebar
+  end
+
+  if float_sidebar.view:is_open() then
+    float_sidebar:close()
+    M.float_sidebars[float_key] = nil
+    return
+  end
+
+  return float_sidebar:open(opts)
+end
+
+M.float = M.open_float
+
 ---Open the outline window.
 ---@param opts? outline.OutlineOpts Field focus_outline=false means don't focus on outline window after opening. If opts is not provided, focus will be on outline window after opening.
 function M.open_outline(opts)
@@ -353,6 +455,10 @@ With bang, keep focus on initial window after opening.',
 With bang, don't switch cursor focus to outline window.",
     nargs = 0,
     bang = true,
+  })
+  cmd('Float', M.open_float, {
+    desc = 'Open outline in a floating window.',
+    nargs = 0,
   })
   cmd('Refresh', M.refresh_outline, {
     desc = 'Trigger manual outline refresh of items.',

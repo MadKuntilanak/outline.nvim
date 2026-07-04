@@ -83,6 +83,80 @@ function View:setup_view(split_command)
   end
 end
 
+---Whether this view is currently displayed as a floating window.
+function View:is_float()
+  if not self.win or not vim.api.nvim_win_is_valid(self.win) then
+    return false
+  end
+  local config = vim.api.nvim_win_get_config(self.win)
+  return config.relative ~= ''
+end
+
+---Create the outline as a floating window.
+---@param float_opts outline.FloatOpts  from cfg.o.outline_window.float
+function View:setup_float_view(float_opts)
+  -- scratch buffer (same as split view)
+  self.buf = vim.api.nvim_create_buf(false, true)
+  utils.buf_set_option(self.buf, 'filetype', 'Outline')
+  utils.buf_set_option(self.buf, 'bufhidden', 'delete')
+  utils.buf_set_option(self.buf, 'buflisted', false)
+  utils.buf_set_option(self.buf, 'buftype', 'nofile')
+  utils.buf_set_option(self.buf, 'modifiable', false)
+
+  local cols = vim.o.columns
+  local rows = vim.o.lines
+  local width = float_opts.width or math.floor(cols * 0.25)
+  local height = float_opts.height or math.floor(rows * 0.80)
+
+  -- position: 'left' or 'right' (default right)
+  local side = float_opts.side or 'right'
+  local col
+  if side == 'left' then
+    col = float_opts.col_offset or 1
+  else
+    col = cols - width - (float_opts.col_offset or 1)
+  end
+
+  local row = float_opts.row_offset or math.floor((rows - height) / 2)
+
+  self.win = vim.api.nvim_open_win(self.buf, true, {
+    relative = 'editor',
+    width = width,
+    height = height,
+    col = col,
+    row = row,
+    -- anchor = 'NW',
+    style = 'minimal',
+    border = float_opts.border or 'rounded',
+    title = float_opts.title or ' Outline ',
+    title_pos = float_opts.title_pos or (side == 'left' and 'left' or 'right'),
+    focusable = true,
+    zindex = float_opts.zindex or 45,
+  })
+
+  -- apply same win options as split view (minus winfixwidth/winfixbuf)
+  utils.win_set_option(self.win, 'spell', false)
+  utils.win_set_option(self.win, 'signcolumn', 'no')
+  utils.win_set_option(self.win, 'foldcolumn', '0')
+  utils.win_set_option(self.win, 'number', false)
+  utils.win_set_option(self.win, 'relativenumber', false)
+  utils.win_set_option(self.win, 'list', false)
+  utils.win_set_option(self.win, 'wrap', cfg.o.outline_window.wrap)
+  utils.win_set_option(self.win, 'winhl', cfg.o.outline_window.winhl)
+  utils.win_set_option(self.win, 'linebreak', true)
+  utils.win_set_option(self.win, 'breakindent', true)
+  utils.win_set_option(self.win, 'showbreak', '      ')
+
+  local cl = cfg.o.outline_window.show_cursorline
+  if cl == true or cl == 'focus_in_outline' then
+    utils.win_set_option(self.win, 'cursorline', true)
+  end
+
+  local tab = vim.api.nvim_get_current_tabpage()
+  vim.api.nvim_buf_set_name(self.buf, 'OUTLINE_FLOAT_' .. tostring(tab))
+  utils.buf_set_option(self.buf, 'modifiable', false)
+end
+
 ---Close view window and remove winnr/bufnr fields
 function View:close()
   if self.win then
