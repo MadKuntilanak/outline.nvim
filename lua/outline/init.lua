@@ -40,19 +40,22 @@ local function setup_global_autocmd()
     pattern = '*',
     callback = function(o)
       local tab = tonumber(o.file)
+      if not tab then
+        return
+      end
 
       local s = M.sidebars[tab]
       if s then
         s:destroy()
+        M.sidebars[tab] = nil
       end
-      M.sidebars[tab] = nil
 
       local float_key = 'float_' .. tostring(tab)
       local s_float = M.float_sidebars[float_key]
       if s_float then
         s_float:destroy()
+        M.float_sidebars[float_key] = nil
       end
-      M.float_sidebars[float_key] = nil
     end,
   })
 end
