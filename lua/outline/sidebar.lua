@@ -1017,7 +1017,9 @@ function Sidebar:_toggle_fold(move_cursor)
 
   if folding.is_foldable(node) then
     self:_set_folded(not is_folded, move_cursor)
+    return
   end
+  self:_set_folded(is_folded, move_cursor)
 end
 
 ---@param folded boolean
