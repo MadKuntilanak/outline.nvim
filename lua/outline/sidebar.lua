@@ -636,7 +636,8 @@ function Sidebar:__refresh(is_force, is_current)
   local listed = utils.buf_get_option(buf, 'buflisted')
   if
     (not is_force and ft == 'OutlineHelp')
-    or (not is_force and not (listed or ft == 'help' or ft == 'org'))
+    -- or (not is_force and not (listed or ft == 'help' or ft == 'org'))
+    or (not is_force and not listed)
   then
     return
   end
