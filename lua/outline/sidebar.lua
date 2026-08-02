@@ -632,15 +632,6 @@ function Sidebar:__refresh(is_force, is_current)
   if (not is_force and focused_outline) or (not is_force and not self.view:is_open()) then
     return
   end
-  local ft = utils.buf_get_option(buf, 'ft')
-  local listed = utils.buf_get_option(buf, 'buflisted')
-  if
-    (not is_force and ft == 'OutlineHelp')
-    -- or (not is_force and not (listed or ft == 'help' or ft == 'org'))
-    or (not is_force and not listed)
-  then
-    return
-  end
 
   local function __resend_request_symbols()
     -- utils.echo('Resend symbols') -- debug
