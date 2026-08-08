@@ -29,27 +29,28 @@ be usable for outline.nvim using this script:
 >
 > I added a few features that I use in my daily workflow and that I did not want
 > to upstream into the original repo (they are too opinionated for general use).
-> The original plugin is left untouched — I only added on top of it.
+> The original plugin is left untouched (I only added on top of it).
 >
 > **Added features in this fork:**
-> - 🧊 **Freeze / Unfreeze** — lock the outline to a buffer so switching files
+>
+> - 🧊 **Freeze / Unfreeze**: lock the outline to a buffer so switching files
 >   doesn't change it. A configurable badge indicator shows when frozen.
 >   `:OutlineFreeze` / `:OutlineUnfreeze` / `:OutlineToggleFreeze`
-> - 🔍 **Symbol References** — show all LSP references of a symbol as
+> - 🔍 **Symbol References**: show all LSP references of a symbol as
 >   collapsible child nodes directly in the outline tree, with smart cross-file
 >   jump that auto-freezes and restores your position.
 >   `:OutlineReferences`
-> - 📌 **Add to Quickfix** — send any symbol to the quickfix list with a single
+> - 📌 **Add to Quickfix**: send any symbol to the quickfix list with a single
 >   keymap for batch navigation or refactoring. (`save_to_qf`)
-> - 🔄 **Live symbol refresh** — outline now re-requests symbols on
+> - 🔄 **Live symbol refresh**: outline now re-requests symbols on
 >   `InsertLeave`, `BufWritePost`, etc., so renames and new functions appear
 >   immediately without manual `:OutlineRefresh`.
-> - 🪟 **Floating outline window** — open the outline as a floating popup
+> - 🪟 **Floating outline window**: open the outline as a floating popup
 >   instead of a fixed sidebar split, so you can peek at the symbol tree
 >   without disturbing your window layout. `:OutlineFloat`
 >
 > If you use this fork and run into a bug, feel free to
-> [open an issue](../../issues) — I'll do my best to look into it.
+> [open an issue](../../issues), I'll do my best to look into it.
 > Just keep in mind this is a personal setup, not a maintained open-source
 > project, so no promises on timelines 🙂
 
@@ -59,7 +60,7 @@ be usable for outline.nvim using this script:
 
 > *A sidebar with a tree-like outline of symbols from your code, powered by LSP.*
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/f66fa661-b66a-4b48-84e8-37920a3d8d2c
+<https://github.com/hedyhli/outline.nvim/assets/50042066/f66fa661-b66a-4b48-84e8-37920a3d8d2c>
 
 **Features**
 
@@ -98,19 +99,19 @@ provider](https://github.com/epheien/outline-treesitter-provider.nvim).
 
 <!-- mtoc-start -->
 
-* [Installation](#installation)
-* [Setup](#setup)
-* [Configuration](#configuration)
-* [Providers](#providers)
-* [Commands](#commands)
-* [Default keymaps](#default-keymaps)
-* [Highlights](#highlights)
-* [Lua API](#lua-api)
-* [Tips](#tips)
-* [Recipes](#recipes)
-* [Neovim 0.7](#neovim-07)
-* [Limitations](#limitations)
-* [Related plugins](#related-plugins)
+- [Installation](#installation)
+- [Setup](#setup)
+- [Configuration](#configuration)
+- [Providers](#providers)
+- [Commands](#commands)
+- [Default keymaps](#default-keymaps)
+- [Highlights](#highlights)
+- [Lua API](#lua-api)
+- [Tips](#tips)
+- [Recipes](#recipes)
+- [Neovim 0.7](#neovim-07)
+- [Limitations](#limitations)
+- [Related plugins](#related-plugins)
 
 <!-- mtoc-end -->
 <!-- panvimdoc-ignore-end -->
@@ -122,6 +123,7 @@ provider](https://github.com/epheien/outline-treesitter-provider.nvim).
   equivalent key to `url` for your plugin manager)
 
 Lazy.nvim example:
+
 ```lua
 {
   "hedyhli/outline.nvim",
@@ -138,6 +140,7 @@ Lazy.nvim example:
 ```
 
 Lazy.nvim with lazy-loading example:
+
 ```lua
 {
   "hedyhli/outline.nvim",
@@ -155,7 +158,6 @@ Lazy.nvim with lazy-loading example:
 This allows Lazy.nvim to lazy-load the plugin on commands `Outline`,
 `OutlineOpen`, and your keybindings.
 
-
 ## Setup
 
 Call the setup function with your configuration options.
@@ -165,7 +167,7 @@ Note that a call to `.setup()` is **required** for this plugin to work
 [simrat39/symbols-outline.nvim#213](https://github.com/simrat39/symbols-outline.nvim/issues/213)).
 
 ```lua
-require('outline').setup({})
+require("outline").setup {}
 ```
 
 [Skip to commands](#commands)
@@ -517,22 +519,26 @@ To find out exactly what some of the options do, please see the
 **filter**
 
 Include all symbols except kinds String and Variable:
+
 ```lua
-symbols.filter = { 'String', 'Variable', exclude = true }
+symbols.filter = { "String", "Variable", exclude = true }
 ```
 
 Include only Function symbols:
+
 ```lua
-symbols.filter = { 'Function' }
+symbols.filter = { "Function" }
 ```
 
 Per-filetype filtering example:
+
 - For python, only include function and class
 - For other file types, include all but string
+
 ```lua
 symbols.filter = {
-  default = { 'String', exclude = true },
-  python = { 'Function', 'Class' },
+  default = { "String", exclude = true },
+  python = { "Function", "Class" },
 }
 ```
 
@@ -540,7 +546,6 @@ Note how the python filter list and the default filter list is NOT merged.
 
 Setting any filter list to `nil` or `false` means include all symbols, where a
 filter list is an array of strings with an optional `exclude` field.
-
 
 **icons**
 
@@ -555,12 +560,14 @@ A fallback is always used if the previous candidate returned a falsey value.
 ## Providers
 
 The current list of tested providers are:
+
 1. LSP (requires a suitable LSP server to be configured for the requested buffer)
    - For JSX support, `javascript` parser for treesitter is required
 1. Markdown (no external requirements)
 1. Norg (requires `norg` parser for treesitter)
 
 External providers:
+
 - [Asciidoc](https://github.com/msr1k/outline-asciidoc-provider.nvim) (no external requirements)
 - [Treesitter](https://github.com/epheien/outline-treesitter-provider.nvim) (require treesitter)
 - [ctags](https://github.com/epheien/outline-ctags-provider.nvim) (require universal-ctags)
@@ -635,7 +642,6 @@ future.
 
 </details>
 
-
 ## Commands
 
 - **:Outline[!]** (✓ bang ✓ mods)
@@ -649,6 +655,7 @@ future.
   modifiers are ignored.
 
   Example:
+
 ```vim
 " in config: position='right'
 :topleft Outline     " opens with 'topleft vsplit'
@@ -736,7 +743,6 @@ future.
   Jumping to a reference in another file auto-freezes the outline so your
   current symbol tree stays visible.
 
-
 ## Default keymaps
 
 These mappings are active only for the outline window.
@@ -776,21 +782,22 @@ key by default from the outline window.
 | S          | Filter visible symbol kinds                        |
 | ?          | Show current keymaps in a floating window          |
 
-
 If you frequently use horizontal splits and need `<C-k/j>` to navigate them,
 you may want to remap:
+
 ```lua
 keymaps = {
-  up_and_jump = '<C-p>',
-  down_and_jump = '<C-n>',
+  up_and_jump = "<C-p>",
+  down_and_jump = "<C-n>",
 }
 ```
 
 Or if you never use arrow keys to move around, you can use:
+
 ```lua
 keymaps = {
-  up_and_jump = '<up>',
-  down_and_jump = '<down>',
+  up_and_jump = "<up>",
+  down_and_jump = "<down>",
 }
 ```
 
@@ -830,6 +837,7 @@ tree:
 ```
 
 **Workflow:**
+
 1. Navigate to a symbol in the outline and press `r`.
 2. Child nodes appear — each is a call site (`filename:line`).
 3. Press `<CR>` on a child to jump there. If it's in another file, the outline
@@ -897,9 +905,9 @@ preview_window = {
 | OutlineKeymapHelpDisabled | Comment  |
 
 Help windows include:
+
 1. the keymap help from pressing `?` in the outline window
 1. `:OutlineStatus`
-
 
 ### Other highlight groups
 
@@ -915,8 +923,9 @@ how long the highlight is applied for.
 Outline.nvim provides the following public API for use in lua.
 
 ```lua
-require('outline')
+require "outline"
 ```
+
 - setup(opts)
 
 - **toggle(opts)**
@@ -999,7 +1008,6 @@ require('outline')
   - depth (nil): Maximum depth of the returned symbol
   - kind (nil): Symbol kind to search for (string).
 
-
 ## Tips
 
 - To open the outline but don't focus on it, you can use `:Outline!` or
@@ -1038,12 +1046,12 @@ require('outline')
 ```lua
 symbols = {
   icon_fetcher = function(k)
-    if k == 'Package' then
-      return ''
+    if k == "Package" then
+      return ""
     end
     return false
   end,
-  icon_source = 'lspkind',
+  icon_source = "lspkind",
 }
 ```
 
@@ -1055,7 +1063,7 @@ symbols = {
 symbols = {
   icon_fetcher = function(kind, bufnr, symbol)
     -- Use nvim_buf_get_option(bufnr, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value('ft', { buf = bufnr })
+    local ft = vim.api.nvim_get_option_value("ft", { buf = bufnr })
     -- ...
   end,
 }
@@ -1066,11 +1074,11 @@ symbols = {
 ```lua
 symbols = {
   icon_fetcher = function(kind, bufnr, symbol)
-    local access_icons = { public = '○', protected = '◉', private = '●' }
-    local icon = require('outline.config').o.symbols.icons[kind].icon
+    local access_icons = { public = "○", protected = "◉", private = "●" }
+    local icon = require("outline.config").o.symbols.icons[kind].icon
     -- ctags provider might add an `access` key
     if symbol and symbol.access then
-      return icon .. ' ' .. access_icons[symbol.access]
+      return icon .. " " .. access_icons[symbol.access]
     end
     return icon
   end,
@@ -1109,6 +1117,7 @@ symbol_folding = {
   },
 },
 ```
+
 <div align=center><img width="900" alt="outline window showing auto fold depth" src="https://github.com/hedyhli/outline.nvim/assets/50042066/2e0c5f91-a979-4e64-a100-256ad062dce3"></div>
 
 ### Unfold entire symbol tree by default
@@ -1131,16 +1140,15 @@ symbol_folding = {
 
 `auto_unfold.only = 2`:
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/035fadac-ecee-4427-9ee1-795dac215cea
+<https://github.com/hedyhli/outline.nvim/assets/50042066/035fadac-ecee-4427-9ee1-795dac215cea>
 
 `auto_unfold.only = 1`:
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/3a123b7e-ccf6-4278-9a8c-41d2e1865d83
+<https://github.com/hedyhli/outline.nvim/assets/50042066/3a123b7e-ccf6-4278-9a8c-41d2e1865d83>
 
 In words "auto unfold nodes when there is only 2 nodes shown in the outline."
 
 For `auto_unfold.only = true`: "auto unfold nodes when the root node is the only node left visible in the outline."
-
 
 ### Auto-jump
 
@@ -1152,13 +1160,12 @@ preview_window = {
 },
 ```
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/a473d791-d1b9-48e9-917f-b816b564a645
+<https://github.com/hedyhli/outline.nvim/assets/50042066/a473d791-d1b9-48e9-917f-b816b564a645>
 
 Note that auto-resizing of the preview window is only enabled for auto-preview.
 Otherwise, close and reopen the preview after resizing the code window.
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/b7f6d2b6-98b3-4557-8143-e49583e99d3b
-
+<https://github.com/hedyhli/outline.nvim/assets/50042066/b7f6d2b6-98b3-4557-8143-e49583e99d3b>
 
 Alternatively, if you want to automatically navigate to the corresponding code
 location directly and not use the preview window:
@@ -1169,11 +1176,10 @@ outline_window = {
 },
 ```
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/3d06e342-97ac-400c-8598-97a9235de66c
+<https://github.com/hedyhli/outline.nvim/assets/50042066/3d06e342-97ac-400c-8598-97a9235de66c>
 
 Or, you can use keys `<C-j>` and `<C-k>` to achieve the same effect, whilst not
 having `auto_jump` on by default.
-
 
 ### Symbol details
 
@@ -1203,7 +1209,6 @@ it using `outline_window.winhl`: please see [highlights](#outline-window).
 
 <div align=center><img width="900" alt="outline window showing lineno" src="https://github.com/hedyhli/outline.nvim/assets/50042066/2bbb5833-f40b-4c53-8338-407252d61443"></div>
 
-
 ### Blend cursor with cursorline
 
 Hide the cursor within cursorline. This setting changes the cursor color to be
@@ -1226,7 +1231,6 @@ This will be how the outline window looks like when focused:
 
 Some may find this unhelpful, but one may argue that elements in each row of the
 outline becomes more readable this way, hence this is an option.
-
 
 ### Custom icons
 
@@ -1252,7 +1256,7 @@ and `icons` as fallback.
 symbols = {
   icon_fetcher = function(kind, bufnr)
     -- Use nvim_buf_get_option(bufnr, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value('ft', { buf = bufnr })
+    local ft = vim.api.nvim_get_option_value("ft", { buf = bufnr })
     -- ...
   end,
 }
@@ -1265,7 +1269,7 @@ Disable all icons:
 ```lua
 symbols = {
   icon_fetcher = function()
-    return ''
+    return ""
   end,
 }
 ```
@@ -1275,12 +1279,12 @@ Disable icons for specific kinds, and for others use lspkind:
 ```lua
 symbols = {
   icon_fetcher = function(k, buf)
-    if k == 'String' then
-      return ''
+    if k == "String" then
+      return ""
     end
     return false
   end,
-  icon_source = 'lspkind',
+  icon_source = "lspkind",
 }
 ```
 
@@ -1295,13 +1299,13 @@ other filetypes.
 symbols = {
   icon_fetcher = function(k, buf)
     -- Use nvim_buf_get_option(buf, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value('ft', { buf = buf })
-    if ft == 'markdown' then
-      return ''
+    local ft = vim.api.nvim_get_option_value("ft", { buf = buf })
+    if ft == "markdown" then
+      return ""
     end
     return false
   end,
-  icon_source = 'lspkind',
+  icon_source = "lspkind",
 }
 ```
 
@@ -1320,7 +1324,7 @@ preview_window = {
 
 Note that this feature is experimental and may be unstable.
 
-https://github.com/hedyhli/outline.nvim/assets/50042066/183fc5f9-b369-41e2-a831-a4185704d76d
+<https://github.com/hedyhli/outline.nvim/assets/50042066/183fc5f9-b369-41e2-a831-a4185704d76d>
 
 Auto-preview with the feature is also supported, set `auto_preview = true` and
 press `K` to focus on the auto-opened preview window. `:q` to quit the window.
