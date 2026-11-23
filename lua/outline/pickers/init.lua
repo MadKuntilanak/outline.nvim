@@ -26,54 +26,34 @@ local function get_picker(picker_name)
         ),
         vim.log.levels.WARN
       )
-
       silent_warn_notify = true
     end
-
     return get_picker('default')
   end
-
   return picker
 end
 
----@param sidebar outline.Sidebar
-function M.select_symbols(cfg_outline, sidebar)
+local function resolve_picker(cfg)
   local picker_name
-  if cfg_outline.o.picker and type(cfg_outline.o.picker) == 'table' then
-    picker_name = cfg_outline.o.picker[1]
+  if cfg.o.picker and type(cfg.o.picker) == 'table' then
+    picker_name = cfg.o.picker[1]
   else
-    picker_name = cfg_outline.o.picker
+    picker_name = cfg.o.picker
   end
+  return get_picker(picker_name)
+end
 
-  local picker = get_picker(picker_name)
-
-  local contents = util.get_contents_symbols(cfg_outline)
-  if not contents or #contents == 0 then
-    return
-  end
-
-  ---@param symbols table|nil
-  cfg_outline.set_filters = function(symbols)
-    if #symbols == 0 then
-      symbols = nil
-    end
-
-    cfg_outline.o.symbols.filter = symbols
-    cfg_outline.o.outline_window.width = 25 -- hard code is bad!
-    cfg_outline.setup(vim.tbl_deep_extend('force', {}, cfg_outline.defaults, cfg_outline.o or {}))
-
-    if sidebar.view:is_open() and sidebar:has_code_win() then
-      sidebar:refresh_setup()
-    end
-
-    -- wait some time to avoid buffer-name conflict
-    vim.wait(1500, function()
-      return sidebar.view:is_open()
-    end)
-  end
-
+function M.filter_symbols(cfg_outline, kind_symbols, fn)
+  local picker = resolve_picker(cfg_outline)
   if picker then
-    picker(cfg_outline, contents)
+    picker.__filter_symbols(cfg_outline, kind_symbols, fn)
+  end
+end
+
+function M.pick_symbol(cfg_outline, contents, fn)
+  local picker = resolve_picker(cfg_outline)
+  if picker then
+    picker.__select_symbol(cfg_outline, contents, fn)
   end
 end
 

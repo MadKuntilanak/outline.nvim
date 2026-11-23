@@ -1,5 +1,7 @@
 local Util = require('outline.pickers.utils')
 
+local M = {}
+
 -- Init telescope
 local actions, action_state, pickers, finders, sorters
 local function init_telescope()
@@ -40,7 +42,7 @@ local function format_display_entry(entry_tbl)
   end
 end
 
-return function(opts, contents)
+function M.__filter_symbols(cfg_outline, contents, fn)
   if not init_telescope() then
     return
   end
@@ -49,7 +51,7 @@ return function(opts, contents)
 
   for _, symbol in pairs(contents) do
     if symbol ~= Util.all_kind then
-      local kind = opts.o.symbols.icons
+      local kind = cfg_outline.o.symbols.icons
       if kind[symbol] then
         entry_str[#entry_str + 1] = {
           label = symbol,
@@ -68,7 +70,7 @@ return function(opts, contents)
     end
   end
 
-  local make_display = format_display_entry(entry_str)
+  local make_display = format_display_entry(contents)
 
   local telescope_opts = {
     results_title = false,
@@ -155,7 +157,7 @@ return function(opts, contents)
           end
         end
 
-        opts.set_filters(filters)
+        fn(filters)
       end
 
       actions.select_default:replace(function()
@@ -165,10 +167,16 @@ return function(opts, contents)
       return true
     end,
   }
-
-  if type(opts.o.picker) == 'table' then
-    telescope_opts = vim.tbl_deep_extend('force', telescope_opts, opts.o.picker.opts or {})
+  if cfg_outline.o.picker_config and cfg_outline.o.picker_config.telescope then
+    telescope_opts =
+      vim.tbl_deep_extend('force', telescope_opts, cfg_outline.o.picker_config.telescope.opts or {})
   end
 
   return pickers.new({}, telescope_opts):find()
 end
+
+function M.__select_symbol(cfg_outline, contents, fn)
+  vim.notify('not implemented yet')
+end
+
+return M

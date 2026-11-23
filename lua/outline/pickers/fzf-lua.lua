@@ -1,5 +1,7 @@
 local Util = require('outline.pickers.utils')
 
+local M = {}
+
 local function format_title(str, icon, icon_hl)
   return {
     { ' ', 'FzfLuaTitle' },
@@ -30,7 +32,7 @@ local function get_width_and_height(contents)
   }
 end
 
-return function(opts, contents)
+function M.__filter_symbols(cfg_outline, contents, fn)
   local fzf = require('fzf-lua')
 
   local win_opts = get_width_and_height(contents)
@@ -39,7 +41,7 @@ return function(opts, contents)
   local entry_str = {}
   for _, symbol in pairs(contents) do
     if symbol ~= Util.all_kind then
-      local kind = opts.o.symbols.icons
+      local kind = cfg_outline.o.symbols.icons
       if kind[symbol] then
         local icon = kind[symbol].icon
         local icon_hl = fzf.utils.ansi_from_hl(kind[symbol].hl, icon)
@@ -55,19 +57,9 @@ return function(opts, contents)
     end
   end
 
-  ---@diagnostic disable: missing-fields
-  ---@type fzf-lua.config.Defaults
-  local fzf_opts = {
-    winopts = {
-      title = format_title('Filter Symbols', ' '),
-      width = win_opts.win_width,
-      height = win_opts.win_height,
-      col = 0.50,
-      row = 0.50,
-    },
-    fzf_opts = { ['--multi'] = true },
-    actions = {
-      ['default'] = function(selected, _)
+  local actions = {
+    ['default'] = {
+      fn = function(selected, _)
         if not selected or #selected == 0 then
           return
         end
@@ -85,14 +77,45 @@ return function(opts, contents)
           end
         end
 
-        opts.set_filters(symbols)
+        fn(symbols)
       end,
     },
   }
+  local fzf_opts = { ['--multi'] = true }
 
-  if type(opts.o.picker) == 'table' then
-    fzf_opts = vim.tbl_deep_extend('force', fzf_opts, opts.o.picker.opts or {})
-  end
-
-  fzf.fzf_exec(entry_str, fzf_opts)
+  fzf.fzf_exec(entry_str, {
+    winopts = vim.tbl_deep_extend('force', {
+      title = format_title('Filter Symbol'),
+      title_pos = 'center',
+      width = win_opts.win_width,
+      height = win_opts.win_height,
+      col = 0.50,
+      row = 0.50,
+    }, cfg_outline.o.picker_config.fzflua.winopts or {}),
+    actions = actions,
+    fzf_opts = fzf_opts,
+  })
 end
+
+function M.__select_symbol(cfg_outline, contents, fn)
+  local fzf = require('fzf-lua')
+  local selected
+
+  local actions = {
+    ['default'] = {
+      fn = function(selection)
+        selected = selection and selection[1]
+        fn(selected)
+      end,
+    },
+  }
+  fzf.fzf_exec(contents, {
+    winopts = vim.tbl_deep_extend('force', {
+      title = format_title('Pick Symbol'),
+      title_pos = 'center',
+    }, cfg_outline.o.picker_config.fzflua.winopts or {}),
+    actions = actions,
+  })
+end
+
+return M

@@ -12,25 +12,6 @@ function M.is_blank(s)
   )
 end
 
----@return string[]|nil
-function M.get_contents_symbols(opts)
-  if not opts.o.symbols.icons then
-    vim.notify('simbols.icons not found!', vim.log.levels.ERROR)
-    return
-  end
-
-  local symbols_items = {}
-
-  for key, _ in pairs(opts.o.symbols.icons) do
-    symbols_items[#symbols_items + 1] = key
-  end
-
-  symbols_items[#symbols_items + 1] = M.all_kind
-  table.sort(symbols_items)
-
-  return symbols_items
-end
-
 function M.pad_string(s, length)
   local string_s = tostring(s)
   return string.format('%s%' .. (length - #string_s) .. 's', string_s, ' ')

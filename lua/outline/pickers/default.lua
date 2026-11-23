@@ -1,14 +1,27 @@
 local Util = require('outline.pickers.utils')
 
-return function(opts, contents)
+local M = {}
+
+function M.__filter_symbols(cfg_outline, contents, fn)
   vim.ui.select(contents, { prompt = 'Filter Symbols> ' }, function(choice)
     if not choice then
       return
     end
-    local filters = {}
+    local symbols = {}
     if choice ~= Util.all_kind then
-      table.insert(filters, Util.strip_whitespace(choice))
+      table.insert(symbols, Util.strip_whitespace(choice))
     end
-    opts.set_filters(filters)
+    fn(symbols)
   end)
 end
+
+function M.__select_symbol(cfg_outline, contents, fn)
+  vim.ui.select(contents, { prompt = 'Pick Symbol> ' }, function(choice)
+    if not choice then
+      return
+    end
+    fn(choice)
+  end)
+end
+
+return M

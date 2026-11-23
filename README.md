@@ -48,7 +48,10 @@ be usable for outline.nvim using this script:
 > - 🪟 **Floating outline window**: open the outline as a floating popup
 >   instead of a fixed sidebar split, so you can peek at the symbol tree
 >   without disturbing your window layout. `:OutlineFloat`
->
+> - 🔍 **Select and filter symbols via picker**: Choose symbols
+>   using a picker. Currently supports fzf-lua and Telescope
+>   (not yet tested or optimized). Falls back to `vim.ui.select`.
+
 > If you use this fork and run into a bug, feel free to
 > [open an issue](../../issues), I'll do my best to look into it.
 > Just keep in mind this is a personal setup, not a maintained open-source
@@ -167,7 +170,7 @@ Note that a call to `.setup()` is **required** for this plugin to work
 [simrat39/symbols-outline.nvim#213](https://github.com/simrat39/symbols-outline.nvim/issues/213)).
 
 ```lua
-require("outline").setup {}
+require('outline').setup({})
 ```
 
 [Skip to commands](#commands)
@@ -203,6 +206,10 @@ configuration.
 ### Default options
 
 Pass a table to the setup call with your configuration options.
+
+> - Update keymaps and picker config: Added new mappings and
+>   descriptions for symbol navigation, references, folding,
+>   filtering, and picker configuration.
 
 <details><summary>Show defaults</summary>
 
@@ -373,30 +380,44 @@ Pass a table to the setup call with your configuration options.
     -- in the preview window. Like VS Code's "peek editor".
     live = false
   },
+  picker = 'default', -- "default, fzf-lua"
+  picker_config = { fzflua = { winopts = {} }, telescope = { opts = {} } },
 
   -- These keymaps can be a string or a table for multiple keys.
   -- Set to `{}` to disable. (Using 'nil' will fallback to default keys)
   keymaps = {
     show_help = '?',
-    close = {'<Esc>', 'q'},
+    close = { '<Esc>', 'q' },
+
     -- Jump to symbol under cursor.
     -- It can auto close the outline window when triggered, see
     -- 'auto_close' option above.
     goto_location = '<Cr>',
     -- Jump to symbol under cursor but keep focus on outline window.
     peek_location = 'o',
-    -- Visit location in code and close outline immediately
+    -- Visit location in code and close outline immediately.
     goto_and_close = '<S-Cr>',
     -- Change cursor position of outline window to match current location in code.
     -- 'Opposite' of goto/peek_location.
     restore_location = '<C-g>',
-    -- Open LSP/provider-dependent symbol hover information
+
+    -- Open LSP/provider-dependent symbol hover information.
     hover_symbol = '<C-space>',
-    -- Preview location code of the symbol under cursor
+    -- Preview location code of the symbol under cursor.
     toggle_preview = 'K',
-    rename_symbol = 'r',
+
+    -- Rename the symbol under cursor.
+    rename_symbol = 'R',
+    -- Execute available code actions for the symbol under cursor.
     code_actions = 'a',
-    -- These fold actions are collapsing tree nodes, not code folding
+    -- Show references to the symbol under cursor.
+    reference_symbol = 'r',
+    -- Jump to the next reference node.
+    next_ref_node = ']r',
+    -- Jump to the previous reference node.
+    prev_ref_node = '[r',
+
+    -- These fold actions are collapsing tree nodes, not code folding.
     fold = 'h',
     unfold = 'l',
     fold_toggle = '<Tab>',
@@ -404,21 +425,46 @@ Pass a table to the setup call with your configuration options.
     -- If at least one node is folded, this action will fold all nodes.
     -- If all nodes are folded, this action will unfold all nodes.
     fold_toggle_all = '<S-Tab>',
+    -- Fold all nodes.
     fold_all = 'W',
+    -- Unfold all nodes.
     unfold_all = 'E',
+    -- Reset all folds to their initial state.
     fold_reset = 'R',
+
     -- Move down/up by one line and peek_location immediately.
     -- You can also use outline_window.auto_jump=true to do this for any
     -- j/k/<down>/<up>.
     down_and_jump = '<C-j>',
     up_and_jump = '<C-k>',
+    -- Cycle through available fold depths.
+    cycle_fold_depth = 'zb',
 
+    -- Save the current outline items to the quickfix list.
+    save_to_qf = '<C-q>',
+    -- Refresh the outline.
+    refresh = 'R',
+
+    -- Freeze the outline at its current state.
+    freeze = 'f',
+    -- Unfreeze the outline.
+    unfreeze = 'u',
+    -- Toggle the frozen state of the outline.
+    toggle_freeze = 'F',
+
+    -- Open the picker to select a symbol.
+    pick = '<C-f>',
+    -- Filter the outline by selected symbols.
+    filter_symbols = 'S',
+
+    -- Open the symbol location in a vertical split.
     open_in_vsplit = '<C-v>',
+    -- Open the symbol location in a horizontal split.
     open_in_split = '<C-s>',
+    -- Open the symbol location in a new tab.
     open_in_tab = '<C-t>',
+    -- Open the symbol location in a floating window.
     open_in_float = 'O',
-
-    filter_symbols = 'F',
   },
 
   providers = {
@@ -521,13 +567,13 @@ To find out exactly what some of the options do, please see the
 Include all symbols except kinds String and Variable:
 
 ```lua
-symbols.filter = { "String", "Variable", exclude = true }
+symbols.filter = { 'String', 'Variable', exclude = true }
 ```
 
 Include only Function symbols:
 
 ```lua
-symbols.filter = { "Function" }
+symbols.filter = { 'Function' }
 ```
 
 Per-filetype filtering example:
@@ -537,8 +583,8 @@ Per-filetype filtering example:
 
 ```lua
 symbols.filter = {
-  default = { "String", exclude = true },
-  python = { "Function", "Class" },
+  default = { 'String', exclude = true },
+  python = { 'Function', 'Class' },
 }
 ```
 
@@ -787,8 +833,8 @@ you may want to remap:
 
 ```lua
 keymaps = {
-  up_and_jump = "<C-p>",
-  down_and_jump = "<C-n>",
+  up_and_jump = '<C-p>',
+  down_and_jump = '<C-n>',
 }
 ```
 
@@ -796,8 +842,8 @@ Or if you never use arrow keys to move around, you can use:
 
 ```lua
 keymaps = {
-  up_and_jump = "<up>",
-  down_and_jump = "<down>",
+  up_and_jump = '<up>',
+  down_and_jump = '<down>',
 }
 ```
 
@@ -923,7 +969,7 @@ how long the highlight is applied for.
 Outline.nvim provides the following public API for use in lua.
 
 ```lua
-require "outline"
+require('outline')
 ```
 
 - setup(opts)
@@ -1046,12 +1092,12 @@ require "outline"
 ```lua
 symbols = {
   icon_fetcher = function(k)
-    if k == "Package" then
-      return ""
+    if k == 'Package' then
+      return ''
     end
     return false
   end,
-  icon_source = "lspkind",
+  icon_source = 'lspkind',
 }
 ```
 
@@ -1063,7 +1109,7 @@ symbols = {
 symbols = {
   icon_fetcher = function(kind, bufnr, symbol)
     -- Use nvim_buf_get_option(bufnr, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value("ft", { buf = bufnr })
+    local ft = vim.api.nvim_get_option_value('ft', { buf = bufnr })
     -- ...
   end,
 }
@@ -1074,11 +1120,11 @@ symbols = {
 ```lua
 symbols = {
   icon_fetcher = function(kind, bufnr, symbol)
-    local access_icons = { public = "○", protected = "◉", private = "●" }
-    local icon = require("outline.config").o.symbols.icons[kind].icon
+    local access_icons = { public = '○', protected = '◉', private = '●' }
+    local icon = require('outline.config').o.symbols.icons[kind].icon
     -- ctags provider might add an `access` key
     if symbol and symbol.access then
-      return icon .. " " .. access_icons[symbol.access]
+      return icon .. ' ' .. access_icons[symbol.access]
     end
     return icon
   end,
@@ -1256,7 +1302,7 @@ and `icons` as fallback.
 symbols = {
   icon_fetcher = function(kind, bufnr)
     -- Use nvim_buf_get_option(bufnr, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value("ft", { buf = bufnr })
+    local ft = vim.api.nvim_get_option_value('ft', { buf = bufnr })
     -- ...
   end,
 }
@@ -1269,7 +1315,7 @@ Disable all icons:
 ```lua
 symbols = {
   icon_fetcher = function()
-    return ""
+    return ''
   end,
 }
 ```
@@ -1279,12 +1325,12 @@ Disable icons for specific kinds, and for others use lspkind:
 ```lua
 symbols = {
   icon_fetcher = function(k, buf)
-    if k == "String" then
-      return ""
+    if k == 'String' then
+      return ''
     end
     return false
   end,
-  icon_source = "lspkind",
+  icon_source = 'lspkind',
 }
 ```
 
@@ -1299,13 +1345,13 @@ other filetypes.
 symbols = {
   icon_fetcher = function(k, buf)
     -- Use nvim_buf_get_option(buf, 'ft') for nvim 0.7 users
-    local ft = vim.api.nvim_get_option_value("ft", { buf = buf })
-    if ft == "markdown" then
-      return ""
+    local ft = vim.api.nvim_get_option_value('ft', { buf = buf })
+    if ft == 'markdown' then
+      return ''
     end
     return false
   end,
-  icon_source = "lspkind",
+  icon_source = 'lspkind',
 }
 ```
 

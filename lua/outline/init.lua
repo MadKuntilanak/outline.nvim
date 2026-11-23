@@ -1,3 +1,4 @@
+--- file: outline/init.lua
 local Sidebar = require('outline.sidebar')
 local cfg = require('outline.config')
 local highlight = require('outline.highlight')
@@ -6,20 +7,48 @@ local symbols = require('outline.symbols')
 local utils = require('outline.utils')
 
 local M = {
-  ---@type outline.Sidebar[]
+  ---@type table<integer, outline.Sidebar> key = handle tabpage
   sidebars = {},
-  ---@type outline.Sidebar[]
+  ---@type table<string, outline.Sidebar> key = 'float_<handle tabpage>'
   float_sidebars = {},
   ---@type outline.Sidebar
   current = nil,
 }
+
+local function tab_sidebars()
+  local tab = vim.api.nvim_get_current_tabpage()
+  local list = {}
+  for _, s in ipairs({ M.sidebars[tab] or false, M.float_sidebars['float_' .. tab] or false }) do
+    if s then
+      list[#list + 1] = s
+    end
+  end
+  return list
+end
+
+local function code_win_hint()
+  for _, s in ipairs(tab_sidebars()) do
+    if s:has_code_win() then
+      return s.code.win
+    end
+  end
+end
+
+local function each_sidebar(method, args)
+  for _, s in ipairs(tab_sidebars()) do
+    if s.view then
+      s[method](s, unpack(args or {}))
+    end
+  end
+end
 
 local function setup_global_autocmd()
   if utils.table_has_content(cfg.o.outline_items.auto_update_events.items) then
     vim.api.nvim_create_autocmd(cfg.o.outline_items.auto_update_events.items, {
       pattern = '*',
       callback = function()
-        M._sidebar_do('_refresh')
+        -- M._sidebar_do('_refresh')
+        each_sidebar('_refresh')
       end,
     })
   end
@@ -38,23 +67,38 @@ local function setup_global_autocmd()
   })
   vim.api.nvim_create_autocmd('TabClosed', {
     pattern = '*',
-    callback = function(o)
-      local tab = tonumber(o.file)
-      if not tab then
-        return
+    -- callback = function(o)
+    --   local tab = tonumber(o.file)
+    --   if not tab then
+    --     return
+    --   end
+    --
+    --   local s = M.sidebars[tab]
+    --   if s then
+    --     s:destroy()
+    --     M.sidebars[tab] = nil
+    --   end
+    --
+    --   local float_key = 'float_' .. tostring(tab)
+    --   local s_float = M.float_sidebars[float_key]
+    --   if s_float then
+    --     s_float:destroy()
+    --     M.float_sidebars[float_key] = nil
+    --   end
+    -- end,
+    callback = function()
+      for key, s in pairs(M.sidebars) do
+        if not vim.api.nvim_tabpage_is_valid(key) then
+          s:destroy()
+          M.sidebars[key] = nil
+        end
       end
-
-      local s = M.sidebars[tab]
-      if s then
-        s:destroy()
-        M.sidebars[tab] = nil
-      end
-
-      local float_key = 'float_' .. tostring(tab)
-      local s_float = M.float_sidebars[float_key]
-      if s_float then
-        s_float:destroy()
-        M.float_sidebars[float_key] = nil
+      for key, s in pairs(M.float_sidebars) do
+        local tab = tonumber(key:match('float_(%d+)'))
+        if not (tab and vim.api.nvim_tabpage_is_valid(tab)) then
+          s:destroy()
+          M.float_sidebars[key] = nil
+        end
       end
     end,
   })
@@ -111,6 +155,8 @@ M.close = M.close_outline
 ---@param opts? outline.OutlineOpts Table of options
 ---@return boolean is_open Whether outline window is now open
 function M.toggle_outline(opts)
+  opts = opts or { focus_outline = true }
+  opts.code_win = opts.code_win or code_win_hint()
   local sidebar = M._get_sidebar()
   if not sidebar then
     M.open_outline(opts)
@@ -179,6 +225,7 @@ M.toggle_freeze = M.toggle_freeze_outline
 
 function M.open_float(opts)
   opts = opts or {}
+  opts.code_win = opts.code_win or code_win_hint()
   opts.float_win = true
   opts.focus_outline = true
 
@@ -186,18 +233,19 @@ function M.open_float(opts)
   local float_key = 'float_' .. tostring(tab)
   local float_sidebar = M.float_sidebars[float_key]
 
+  if float_sidebar and float_sidebar.view:is_open() then
+    float_sidebar:close()
+    float_sidebar:destroy()
+    M.float_sidebars[float_key] = nil
+    M.current = M.sidebars[tab]
+    return
+  end
+
   if not float_sidebar then
     float_sidebar = Sidebar:new(float_key)
     M.float_sidebars[float_key] = float_sidebar
   end
-
   M.current = float_sidebar
-
-  if float_sidebar.view:is_open() then
-    float_sidebar:close()
-    M.float_sidebars[float_key] = nil
-    return
-  end
 
   return float_sidebar:open(opts)
 end
@@ -207,6 +255,9 @@ M.float = M.open_float
 ---Open the outline window.
 ---@param opts? outline.OutlineOpts Field focus_outline=false means don't focus on outline window after opening. If opts is not provided, focus will be on outline window after opening.
 function M.open_outline(opts)
+  opts = opts or { focus_outline = true }
+  opts.code_win = opts.code_win or code_win_hint()
+
   local tab = vim.api.nvim_get_current_tabpage()
   local sidebar = M.sidebars[tab]
 

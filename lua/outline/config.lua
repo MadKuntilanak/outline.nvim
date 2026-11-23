@@ -1,3 +1,4 @@
+---file: outline/config.lua
 local utils = require('outline.utils')
 
 local M = {}
@@ -144,6 +145,8 @@ M.defaults = {
     unfreeze = 'u',
     toggle_freeze = 'F',
 
+    pick = '<C-f>',
+
     code_actions = 'a',
     filter_symbols = 'S',
     rename_symbol = 'R',
@@ -158,6 +161,7 @@ M.defaults = {
     open_in_float = 'O',
   },
   picker = 'default', -- "default, fzf-lua"
+  picker_config = { fzflua = { winopts = {} }, telescope = { opts = {} } },
   providers = {
     priority = { 'lsp', 'coc', 'markdown', 'norg', 'man', 'org', 'help' },
     lsp = {
@@ -426,13 +430,15 @@ local function validate_filter_list(l, name)
   if type(l) == 'boolean' and l then
     utils.echo(
       'config',
-      ('Setting %s to true is undefined behaviour. Defaulting to nil.'):format(name)
+      ('Setting %s to true is undefined behaviour. Defaulting to nil.'):format(name),
+      2
     )
     l = nil
   elseif l and type(l) ~= 'table' and type(l) ~= 'boolean' then
     utils.echo(
       'config',
-      ('%s must either be a table, false, or nil. Defaulting to nil.'):format(name)
+      ('%s must either be a table, false, or nil. Defaulting to nil.'):format(name),
+      2
     )
     l = nil
   end

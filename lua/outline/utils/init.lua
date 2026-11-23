@@ -78,7 +78,10 @@ end
 
 ---@param module string   Used as message if second param omitted
 ---@param message? string
-function M.echo(module, message)
+---@param loglevel?number
+function M.echo(module, message, loglevel)
+  loglevel = loglevel or 1
+
   if not message then
     message = module
     module = ''
@@ -87,9 +90,17 @@ function M.echo(module, message)
   if module ~= '' then
     prefix = prefix .. '.' .. module
   end
-  local prefix_chunk = { '(' .. prefix .. ') ', 'WarningMsg' }
+
+  local _log = {
+    ['1'] = vim.log.levels.INFO,
+    ['2'] = vim.log.levels.WARN,
+    ['3'] = vim.log.levels.ERROR,
+  }
+
+  -- local prefix_chunk = { '(' .. prefix .. ') ', 'WarningMsg' }
   -- For now we don't echo much, so add all to history
-  vim.api.nvim_echo({ prefix_chunk, { message } }, true, {})
+  -- vim.api.nvim_echo({ prefix_chunk, { message } }, true, {})
+  vim.notify(message, _log[loglevel], { title = prefix })
 end
 
 ---@param t? table
@@ -116,6 +127,25 @@ function M.str_to_table(str)
     t[i] = str:sub(i, i)
   end
   return t
+end
+
+---@return string[]|nil
+function M.get_contents_symbols(opts)
+  if not opts.o.symbols.icons then
+    vim.notify('simbols.icons not found!', vim.log.levels.ERROR)
+    return
+  end
+
+  local symbols_items = {}
+
+  for key, _ in pairs(opts.o.symbols.icons) do
+    symbols_items[#symbols_items + 1] = key
+  end
+
+  symbols_items[#symbols_items + 1] = M.all_kind or 'All'
+  table.sort(symbols_items)
+
+  return symbols_items
 end
 
 --- Copies an array and returns it because lua usually does references

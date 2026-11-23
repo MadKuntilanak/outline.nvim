@@ -101,7 +101,9 @@
 ---@class outline.OutlineOpts
 ---@field focus_outline? boolean  Whether to focus on outline of after some operation. If nil, defaults to true
 ---@field split_command? string
----@field float_win? integer
+---@field float_win? boolean          -- sebelumnya integer, padahal dipakai sebagai flag (opts.float_win = true)
+---@field float_win_opts? table       -- dibaca di initial_setup_float, belum ada di types
+---@field code_win? integer           -- baru: code window saat dibuka dari dalam outline lain
 
 ---@class outline.OutlineOpenWith
 ---@field mode string
