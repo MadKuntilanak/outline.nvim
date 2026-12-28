@@ -165,10 +165,10 @@ local function legacy_rename(sidebar, client, node)
   if _G._outline_nvim_has[11] then
     status, err =
       client:request_sync('textDocument/rename', params, request_timeout, sidebar.code.buf)
-  else
-    ---@diagnostic disable-next-line
-    status, err =
-      client.request_sync('textDocument/rename', params, request_timeout, sidebar.code.buf)
+    -- else
+    --   ---@diagnostic disable-next-line
+    --   status, err =
+    --     client.request_sync('textDocument/rename', params, request_timeout, sidebar.code.buf)
   end
   if status == nil or status.err or err or status.result == nil then
     return false
@@ -223,7 +223,7 @@ function M.show_hover(sidebar)
     return false
   end
   local params = {
-    textDocument = { uri = vim.uri_from_bufnr(sidebar.code.buf) },
+    textDocument = { uri = vim.uri.from_buf(sidebar.code.buf) },
     position = { line = node.line, character = node.character },
     bufnr = sidebar.code.buf,
   }
@@ -231,8 +231,6 @@ function M.show_hover(sidebar)
   local status, err
   if _G._outline_nvim_has[11] then
     status, err = client:request_sync('textDocument/hover', params, request_timeout)
-  else
-    status, err = client.request_sync('textDocument/hover', params, request_timeout)
   end
   if status == nil or status.err or err or not status.result or not status.result.contents then
     return false
@@ -250,7 +248,7 @@ function M.show_hover(sidebar)
     return true
   end
   local code_width = vim.api.nvim_win_get_width(sidebar.code.win)
-  local bufnr, winnr = l.util.open_floating_preview(md_lines, 'markdown', {
+  local _, winnr = l.util.open_floating_preview(md_lines, 'markdown', {
     border = cfg.o.preview_window.border,
     width = code_width,
   })
@@ -294,7 +292,7 @@ function M.show_references(sidebar)
   -- node.line/character = selection start (0-based) for LSP position params.
   -- node.range_start/range_end = plain line numbers (not tables).
   local params = {
-    textDocument = { uri = vim.uri_from_bufnr(sidebar.code.buf) },
+    textDocument = { uri = vim.uri.from_buf(sidebar.code.buf) },
     position = {
       line = node.line,
       character = node.character,
@@ -312,7 +310,7 @@ function M.show_references(sidebar)
 
     local ref_children = {}
     for _, loc in ipairs(result) do
-      local fname = vim.uri_to_fname(loc.uri)
+      local fname = vim.uri.from_fname(loc.uri)
       local short = fname:match('([^/\\]+)$') or fname
       local lnum = loc.range.start.line + 1
 

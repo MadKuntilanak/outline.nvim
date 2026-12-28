@@ -165,14 +165,33 @@ local function jump_in_win(win, line, character, name)
     end
   end)
 
-  utils.flash_highlight(
+  local text = api.nvim_buf_get_lines(api.nvim_win_get_buf(win), line, line + 1, false)[1]
+  if not text then
+    return
+  end
+  local col = math.min(character, #text)
+  pcall(
+    utils.flash_highlight,
     win,
     line + 1,
     cfg.o.outline_window.jump_highlight_duration,
     'OutlineJumpHighlight',
-    { start_col = character, end_col = character + #name },
+    { start_col = col, end_col = math.min(col + #name, #text) },
     'OutlineJumpHighlightNode'
   )
+end
+
+local function ref_path(node)
+  local path = node._ref_file
+  if not path then
+    return nil
+  end
+  if path:match('^file://') then
+    ---@diagnostic disable-next-line: deprecated
+    local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+    path = uri_to_fname(path)
+  end
+  return vim.fn.fnamemodify(path, ':p')
 end
 
 -- ┏╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍┓
@@ -1068,29 +1087,36 @@ function Sidebar:_ensure_code_win()
   return true
 end
 
----Open a reference's file in the code window, freezing the outline first so it
----keeps describing the original buffer.
----@return boolean ok
----@return string? err
-function Sidebar:_open_ref_file(node)
-  local win = self.code.win
-  vim.fn.win_execute(win, "normal! m'") -- jumplist: <C-o> comes back
+function Sidebar:_show_node_buf(node)
+  local snap = self._frozen and self._freeze_snapshot
+  local buf = snap and snap.buf or self.code.buf
 
-  if not self._frozen then
-    self:_freeze()
+  local path = ref_path(node)
+  if path then
+    if vim.fn.bufloaded(path) == 0 and vim.fn.filereadable(path) == 0 then
+      return false, 'file is not readable: ' .. path
+    end
+    buf = vim.fn.bufadd(path)
+    vim.bo[buf].buflisted = true
   end
 
-  return pcall(api.nvim_win_call, win, function()
-    local b = vim.fn.bufnr(node._ref_file)
-    if b ~= -1 then
-      api.nvim_win_set_buf(win, b)
-    else
-      vim.cmd('edit ' .. vim.fn.fnameescape(node._ref_file))
-    end
-  end)
+  if not buf_ok(buf) then
+    return false, 'invalid buffer'
+  end
+
+  local win = self.code.win
+  if api.nvim_win_get_buf(win) == buf then
+    return true
+  end
+
+  vim.fn.win_execute(win, "normal! m'")
+  if buf ~= self.code.buf and not self._frozen then
+    self:_freeze()
+  end
+  return pcall(api.nvim_win_set_buf, win, buf)
 end
 
----@param change_focus boolean Whether to switch to code window after setting cursor
+---@param change_focus boolean
 function Sidebar:__goto_location(change_focus)
   if not self.provider then
     return
@@ -1100,12 +1126,10 @@ function Sidebar:__goto_location(change_focus)
     return
   end
 
-  if node._is_ref and node._ref_file then
-    local ok, err = self:_open_ref_file(node)
-    if not ok then
-      notify('cannot open reference file: ' .. tostring(err))
-      return
-    end
+  local ok, err = self:_show_node_buf(node)
+  if not ok then
+    notify('cannot open reference: ' .. tostring(err))
+    return
   end
 
   jump_in_win(self.code.win, node.line, node.character, node.name)
@@ -1491,6 +1515,11 @@ function Sidebar:_select_and_goto_symbol(nodes)
       if not node or not self:_ensure_code_win() then
         return
       end
+      local ok, err = self:_show_node_buf(node)
+      if not ok then
+        notify(tostring(err))
+        return
+      end
       jump_in_win(self.code.win, node.line, node.character, node.name)
       vim.fn.win_gotoid(self.code.win)
     end)
@@ -1630,7 +1659,12 @@ function Sidebar:update_width()
 
   -- Only resize on significant change (avoid constant tiny adjustments)
   if math.abs(new_width - api.nvim_win_get_width(self.view.win)) > 1 then
-    api.nvim_win_set_width(self.view.win, new_width)
+    if vim.fn.has('nvim-0.13') == 1 then
+      vim.api.nvim_win_resize(self.view.win, new_width, -1, { anchor = 'left' })
+    else
+      ---@diagnostic disable-next-line: deprecated
+      api.nvim_win_set_width(self.view.win, new_width)
+    end
   end
 end
 
@@ -2077,7 +2111,7 @@ function Sidebar:_nav_ref_node(next)
 
   local ref_lines = {}
   for _, node in ipairs(self.flats or {}) do
-    if node._ref_shown and node.line_in_outline then
+    if node._is_ref and node.line_in_outline then
       ref_lines[#ref_lines + 1] = node.line_in_outline
     end
   end
@@ -2123,9 +2157,11 @@ function Sidebar:__add_to_qf(is_loc)
   end
 
   local bufnr = self.code.buf
-  if node._ref_file then
-    bufnr = vim.fn.bufadd(node._ref_file)
+  local path = ref_path(node)
+  if path then
+    bufnr = vim.fn.bufadd(path)
   end
+
   if not buf_ok(bufnr) then
     notify('code buffer is no longer valid')
     return

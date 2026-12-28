@@ -1,4 +1,3 @@
---- file: outline/init.lua
 local Sidebar = require('outline.sidebar')
 local cfg = require('outline.config')
 local highlight = require('outline.highlight')

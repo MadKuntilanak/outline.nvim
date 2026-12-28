@@ -1,4 +1,3 @@
----file: outline/config.lua
 local utils = require('outline.utils')
 
 local M = {}
@@ -133,13 +132,13 @@ M.defaults = {
     unfold = 'l',
     fold_all = 'W',
     unfold_all = 'E',
-    fold_reset = 'R',
+    fold_reset = 'zR',
     down_and_jump = '<C-j>',
     up_and_jump = '<C-k>',
     cycle_fold_depth = 'zb',
 
     save_to_qf = '<C-q>',
-    refresh = 'R',
+    refresh = '<Space>r',
 
     freeze = 'f',
     unfreeze = 'u',
